@@ -1,0 +1,3 @@
+-- Enable pgvector (used from M5 for knowledge_chunks.embedding)
+CREATE EXTENSION IF NOT EXISTS vector;
+

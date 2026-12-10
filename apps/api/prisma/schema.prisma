@@ -1,0 +1,154 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// M0: only the users table. The remaining entities land milestone by milestone
+// (see docs/data-model.md). pgvector is enabled in the first migration.
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  name         String
+  roles        String[]
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  expertCases  KnowledgeCase[] @relation("CaseExpert")
+  createdCases KnowledgeCase[] @relation("CaseCreator")
+
+  @@map("users")
+}
+
+enum CaseStatus {
+  draft
+  interviewing
+  ready_for_extraction
+  extracting
+  knowledge_review
+  documenting
+  archived
+}
+
+model KnowledgeCase {
+  id           String     @id @default(uuid()) @db.Uuid
+  title        String
+  domain       String
+  objective    String
+  contextNotes String?    @map("context_notes")
+  status       CaseStatus @default(draft)
+  expertId     String     @map("expert_id") @db.Uuid
+  createdById  String     @map("created_by") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  expert    User @relation("CaseExpert", fields: [expertId], references: [id])
+  createdBy User @relation("CaseCreator", fields: [createdById], references: [id])
+
+  sessions InterviewSession[]
+  aiRuns   AiRun[]
+
+  @@index([status])
+  @@index([expertId])
+  @@map("knowledge_cases")
+}
+
+enum SessionStatus {
+  active
+  completed
+  abandoned
+}
+
+enum Speaker {
+  interviewer
+  expert
+}
+
+enum AiWorkflow {
+  interview_plan
+  next_question
+  extraction
+  doc_generation
+  embedding
+  assistant_answer
+}
+
+enum AiRunStatus {
+  succeeded
+  failed
+  validation_failed
+  refused
+}
+
+model InterviewSession {
+  id        String        @id @default(uuid()) @db.Uuid
+  caseId    String        @map("case_id") @db.Uuid
+  status    SessionStatus @default(active)
+  plan      Json
+  coverage  Json
+  startedAt DateTime      @default(now()) @map("started_at")
+  endedAt   DateTime?     @map("ended_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  case   KnowledgeCase    @relation(fields: [caseId], references: [id])
+  turns  InterviewTurn[]
+  aiRuns AiRun[]
+
+  @@index([caseId])
+  @@map("interview_sessions")
+}
+
+/// Append-only transcript. A database trigger rejects UPDATE and DELETE (see the migration).
+model InterviewTurn {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  seq       Int
+  speaker   Speaker
+  content   String
+  meta      Json?
+  aiRunId   String?  @map("ai_run_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  session InterviewSession @relation(fields: [sessionId], references: [id])
+  aiRun   AiRun?           @relation(fields: [aiRunId], references: [id])
+
+  @@unique([sessionId, seq])
+  @@map("interview_turns")
+}
+
+model AiRun {
+  id                  String      @id @default(uuid()) @db.Uuid
+  workflow            AiWorkflow
+  model               String
+  promptVersion       String      @map("prompt_version")
+  status              AiRunStatus
+  effort              String
+  inputTokens         Int         @default(0) @map("input_tokens")
+  outputTokens        Int         @default(0) @map("output_tokens")
+  cacheReadTokens     Int         @default(0) @map("cache_read_tokens")
+  cacheCreationTokens Int         @default(0) @map("cache_creation_tokens")
+  /// Estimate from the AI service's price table; null when the model has no known price.
+  costUsd             Decimal?    @map("cost_usd") @db.Decimal(12, 6)
+  llmCalls            Int         @default(1) @map("llm_calls")
+  latencyMs           Int         @map("latency_ms")
+  fallbackUsed        Boolean     @default(false) @map("fallback_used")
+  error               String?
+  caseId              String?     @map("case_id") @db.Uuid
+  sessionId           String?     @map("session_id") @db.Uuid
+  createdAt           DateTime    @default(now()) @map("created_at")
+
+  case    KnowledgeCase?    @relation(fields: [caseId], references: [id])
+  session InterviewSession? @relation(fields: [sessionId], references: [id])
+  turns   InterviewTurn[]
+
+  @@index([caseId])
+  @@index([sessionId])
+  @@index([workflow, model])
+  @@map("ai_runs")
+}

@@ -1,0 +1,88 @@
+name: knowledge-harvest
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ai:
+    build: ./services/ai
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN}
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL_INTERVIEW: ${AI_MODEL_INTERVIEW:-claude-opus-5-5}
+      AI_EFFORT_INTERVIEW: ${AI_EFFORT_INTERVIEW:-low}
+      AI_MODEL_EXTRACTION: ${AI_MODEL_EXTRACTION:-claude-opus-5-5}
+      AI_EFFORT_EXTRACTION: ${AI_EFFORT_EXTRACTION:-high}
+      AI_MODEL_GENERATION: ${AI_MODEL_GENERATION:-claude-opus-5-5}
+      AI_EFFORT_GENERATION: ${AI_EFFORT_GENERATION:-high}
+      AI_MODEL_ASSISTANT: ${AI_MODEL_ASSISTANT:-claude-opus-5-5}
+      AI_EFFORT_ASSISTANT: ${AI_EFFORT_ASSISTANT:-medium}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+    ports: ["127.0.0.1:${AI_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+      AI_SERVICE_URL: http://ai:8000
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      SEED_DEMO_USERS: ${SEED_DEMO_USERS:-false}
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
+      API_PORT: 4000
+      CORS_ORIGIN: http://localhost:${WEB_PORT:-3100}
+    ports: ["127.0.0.1:${API_PORT:-4000}:4000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      ai: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      API_INTERNAL_URL: http://api:4000
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-4000}
+    ports: ["127.0.0.1:${WEB_PORT:-3100}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:

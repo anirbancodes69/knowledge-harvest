@@ -1,0 +1,654 @@
+{
+  "components": {
+    "schemas": {
+      "AiRun": {
+        "description": "Provenance and cost of one workflow call. The api persists this to ai_runs.",
+        "properties": {
+          "cache_creation_tokens": {
+            "default": 0,
+            "title": "Cache Creation Tokens",
+            "type": "integer"
+          },
+          "cache_read_tokens": {
+            "default": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "effort": {
+            "title": "Effort",
+            "type": "string"
+          },
+          "fallback_used": {
+            "default": false,
+            "title": "Fallback Used",
+            "type": "boolean"
+          },
+          "input_tokens": {
+            "default": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "default": 0,
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "llm_calls": {
+            "default": 1,
+            "title": "Llm Calls",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "output_tokens": {
+            "default": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "status": {
+            "default": "succeeded",
+            "enum": [
+              "succeeded",
+              "failed",
+              "validation_failed",
+              "refused"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_reason": {
+            "default": "",
+            "title": "Stop Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "prompt_version",
+          "effort"
+        ],
+        "title": "AiRun",
+        "type": "object"
+      },
+      "CaseContext": {
+        "properties": {
+          "context_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Notes"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "objective": {
+            "title": "Objective",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "domain",
+          "objective"
+        ],
+        "title": "CaseContext",
+        "type": "object"
+      },
+      "ExpertContext": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Title"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ExpertContext",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "Health",
+        "type": "object"
+      },
+      "NextQuestionRequest": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/CaseContext"
+          },
+          "coverage": {
+            "additionalProperties": {
+              "enum": [
+                "not_started",
+                "partial",
+                "covered"
+              ],
+              "type": "string"
+            },
+            "title": "Coverage",
+            "type": "object"
+          },
+          "plan": {
+            "items": {
+              "$ref": "#/components/schemas/Topic"
+            },
+            "title": "Plan",
+            "type": "array"
+          },
+          "transcript": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptTurn"
+            },
+            "title": "Transcript",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case",
+          "plan",
+          "transcript"
+        ],
+        "title": "NextQuestionRequest",
+        "type": "object"
+      },
+      "NextQuestionResponse": {
+        "properties": {
+          "ai_run": {
+            "$ref": "#/components/schemas/AiRun"
+          },
+          "coverage": {
+            "additionalProperties": {
+              "enum": [
+                "not_started",
+                "partial",
+                "covered"
+              ],
+              "type": "string"
+            },
+            "title": "Coverage",
+            "type": "object"
+          },
+          "question": {
+            "$ref": "#/components/schemas/Question"
+          },
+          "suggest_wrap_up": {
+            "title": "Suggest Wrap Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "question",
+          "coverage",
+          "suggest_wrap_up",
+          "ai_run"
+        ],
+        "title": "NextQuestionResponse",
+        "type": "object"
+      },
+      "PlanRequest": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/CaseContext"
+          },
+          "expert": {
+            "$ref": "#/components/schemas/ExpertContext"
+          }
+        },
+        "required": [
+          "case",
+          "expert"
+        ],
+        "title": "PlanRequest",
+        "type": "object"
+      },
+      "PlanResponse": {
+        "properties": {
+          "ai_run": {
+            "$ref": "#/components/schemas/AiRun"
+          },
+          "opening_question": {
+            "$ref": "#/components/schemas/PlannedQuestion"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/Topic"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics",
+          "opening_question",
+          "ai_run"
+        ],
+        "title": "PlanResponse",
+        "type": "object"
+      },
+      "PlannedQuestion": {
+        "properties": {
+          "intent": {
+            "enum": [
+              "orient",
+              "clarify",
+              "deepen",
+              "example",
+              "edge_case",
+              "why",
+              "warning_signs",
+              "confirm",
+              "transition"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "topic_id",
+          "intent"
+        ],
+        "title": "PlannedQuestion",
+        "type": "object"
+      },
+      "Question": {
+        "properties": {
+          "intent": {
+            "enum": [
+              "orient",
+              "clarify",
+              "deepen",
+              "example",
+              "edge_case",
+              "why",
+              "warning_signs",
+              "confirm",
+              "transition"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "topic_id",
+          "intent",
+          "rationale"
+        ],
+        "title": "Question",
+        "type": "object"
+      },
+      "ServiceStatus": {
+        "properties": {
+          "embedding_model": {
+            "title": "Embedding Model",
+            "type": "string"
+          },
+          "llm_provider": {
+            "title": "Llm Provider",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "workflows": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/WorkflowConfig"
+            },
+            "title": "Workflows",
+            "type": "object"
+          }
+        },
+        "required": [
+          "status",
+          "llm_provider",
+          "embedding_model",
+          "workflows"
+        ],
+        "title": "ServiceStatus",
+        "type": "object"
+      },
+      "Topic": {
+        "properties": {
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "title",
+          "goal"
+        ],
+        "title": "Topic",
+        "type": "object"
+      },
+      "TranscriptTurn": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "speaker": {
+            "enum": [
+              "interviewer",
+              "expert"
+            ],
+            "title": "Speaker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "speaker",
+          "content"
+        ],
+        "title": "TranscriptTurn",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkflowConfig": {
+        "properties": {
+          "effort": {
+            "title": "Effort",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "effort"
+        ],
+        "title": "WorkflowConfig",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Knowledge Harvest AI Service",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "description": "Unauthenticated liveness probe for Docker health checks. Reveals nothing.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/v1/interview/next-question": {
+      "post": {
+        "operationId": "next_question_v1_interview_next_question_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NextQuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextQuestionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Next Question",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/v1/interview/plan": {
+      "post": {
+        "operationId": "plan_v1_interview_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Plan",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "description": "Authenticated readiness/config view used by the api's ai-client.",
+        "operationId": "status_v1_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Status",
+        "tags": [
+          "ops"
+        ]
+      }
+    }
+  }
+}

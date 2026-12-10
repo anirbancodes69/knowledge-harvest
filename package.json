@@ -1,0 +1,12 @@
+{
+  "name": "knowledge-harvest",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "contracts:generate": "pnpm --filter @kh/contracts generate",
+    "contracts:check": "pnpm contracts:generate && git diff --exit-code packages/contracts",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}
